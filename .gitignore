@@ -8,3 +8,8 @@
 __pycache__/
 .venv/
 .env
+/archives/
+/raw/
+.ipynb_checkpoints/
+*.pyc
+.pytest_cache/
