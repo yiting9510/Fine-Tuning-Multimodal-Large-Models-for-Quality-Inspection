@@ -1,0 +1,10 @@
+/pilot/
+/data/
+/runs/
+/models/
+/adapters/
+*.zip
+*.safetensors
+__pycache__/
+.venv/
+.env
