@@ -1,41 +1,50 @@
-# MPDD 多模态质检 · GRPO Bonus
+# GRPO for Visual Defect Detection on MPDD
 
-K4 已完成。[291 张正式对照](REPORT.md#k4-正式对照)中，通用 CoT 的六类宏均衡准确率从 SFT 的 **85.44%** 降至两种 GRPO 的 **83.05%**。误报从 5 次降至 1 次，漏检从 30 次升至 35 次。若优先减少漏检，三种设置中建议保留 SFT。
+Does rewarding the predicted defect location help a vision-language model detect more defects? This repository evaluates **Qwen3-VL-4B-Instruct** on paired reference and query images from the Metal Parts Defect Detection (MPDD) dataset. Two Group Relative Policy Optimization (GRPO) runs start from the same supervised fine-tuning (SFT) adapter and differ in their reward function.
 
-[实验记录](EXPERIMENTS.md) · [Kaggle 正式训练](Kaggle_K4.ipynb) · [实验报告与答辩讲稿](REPORT.md)
+## Main result
 
-## 在 CPU 上核对交接结果
+Adding a location reward increased the number of steps with a nonzero gradient from 13 to 20 out of 96. Both GRPO policies made **the same binary decision on every one of the 291 evaluation images**. Compared with SFT, each corrected four false alarms and missed five additional defects.
 
-使用 Python 3.10 或更高版本。在仓库根目录执行以下命令。第一行从[组长仓库](https://github.com/Totheinfinity66y/mpdd-qwen3vl-qc/tree/9129612fce17a9a671e2a570eb9d22baf3b3497d/data)下载七份标注并校验 SHA-256，同时从本地交接包读取必要日志。只有训练需求时可省略 ZIP 参数和最后一行。
+| Method | Macro balanced accuracy | Macro recall | Macro F1 | Missed defects | False alarms |
+|:---|---:|---:|---:|---:|---:|
+| SFT | 85.44% | 73.79% | 77.19% | 30 | 5 |
+| GRPO · answer and format | 83.05% | 66.65% | 71.86% | 35 | 1 |
+| GRPO · answer, format and location | 83.05% | 66.65% | 71.86% | 35 | 1 |
+
+The evaluation set contains 115 defective and 176 normal images across six categories. These are single-seed results. For this comparison, SFT missed the fewest defects.
+
+[Methods and analysis](docs/study.md) · [Reproduction guide](docs/reproduction.md) · [Overall scores](results/overall.csv) · [Category scores](results/by_category.csv) · [Training diagnostics](results/training.csv)
+
+## Experiments
+
+The notebooks run independently in a fresh Kaggle session with internet access and one CUDA GPU. Each downloads a pinned revision of the training code. The full experiment can run without the pilot or temperature study.
+
+| Notebook | Purpose | Evaluation |
+|---|---|---|
+| [01 · Pilot](notebooks/01_grpo_pilot.ipynb) | Check both reward functions over 8 steps each | 24 images |
+| [02 · Temperature ablation](notebooks/02_temperature_ablation.ipynb) | Compare 1.2 and 1.4 over 24 steps each | Training diagnostics only |
+| [03 · Training and evaluation](notebooks/03_grpo_training_and_evaluation.ipynb) | Train both policies for 96 steps each | 291 images |
+
+## CPU checks
+
+From the repository root, use Python 3.10 or later. The first command downloads and verifies the annotation files. Neither model weights nor raw images are needed for the tests.
 
 ```bash
-python bonus/prepare.py "Bonus_组内交接_lora-v1.0.zip"
-python bonus/test_bonus.py
-python bonus/audit.py
+python scripts/prepare.py
+python -m unittest discover -s tests -v
 ```
 
-pilot/scores.csv 汇总六行成绩，changes.csv 列出文本变化，replay.csv 逐组比较两种奖励的标准差。回放依次输出原奖励非恒定组数、新奖励非恒定组数和原训练非零梯度步数，预期为 direct [1,1,1]、cot_generic [2,3,2]、cot_prior [4,4,4]。
-
-## 单卡正式实验
-
-优先跑通用 CoT 的两组对照。需要支持 BF16 的 NVIDIA GPU。使用 Python 3.10，先按驱动安装 CUDA 版 torch 2.10.0 和 torchvision 0.25.0。两组使用相同 SFT 适配器、样本顺序、种子、学习率、解码和训练预算。
-
-1. 按[数据卡](https://github.com/Totheinfinity66y/mpdd-qwen3vl-qc/blob/main/data/README.md)下载并校验 MPDD，解压后应能找到 data/raw/mpdd/bracket_black/train_good/000.png。
-2. 从 [Release](https://github.com/Totheinfinity66y/mpdd-qwen3vl-qc/releases/tag/lora-v1.0) 将 lora-cot_generic.zip 放入 archives/。只在本地保存权重。
-3. 执行下列命令。若已运行 CPU 核对，可以跳过 prepare.py。
+To regenerate the three CSV files from a full experiment, run the following command with the compact log archive produced by notebook 03.
 
 ```bash
-python bonus/prepare.py
-python -m pip install -r bonus/requirements.txt bitsandbytes==0.49.2
-hf download Qwen/Qwen3-VL-4B-Instruct --revision ebb281ec70b05090aa6165b016eac8ec08e71b17 --local-dir models/Qwen3-VL-4B-Instruct
-python bonus/release.py archives --styles cot_generic
-python bonus/series.py check --styles cot_generic
-python bonus/series.py train --styles cot_generic --nf4 --micro 1 --temperature 1.2 --steps 96 --reward-mode combined --out runs/control
-python bonus/release.py archives --styles cot_generic --runs runs/control
-python bonus/series.py train --styles cot_generic --nf4 --micro 1 --temperature 1.2 --steps 96 --reward-mode grounded --out runs/location
-python bonus/release.py archives --styles cot_generic --runs runs/location
+python scripts/summarize.py path/to/full-run-logs.zip --out runs/recomputed
 ```
 
-每次使用空输出目录。先核对两组 cot_generic/sft.json 的预测一致，再对比 comparison.csv、diagnostics.csv 以及分支目录下的 paired.csv、by_class.csv、verification.json。若需三分支原奖励基准，另备其余两个适配器，用不带 --styles 的 release.py、check 和 combined 训练命令，另选输出目录。直接回答没有位置文本，无需重复做位置奖励实验。
+## Data and attribution
 
-课程提交时保留报告、前后预测与指标、data/sft 下的 VQA JSON 和各次训练自动生成的 trainer/trainer_state.json。短测原日志在交接包的 02_实验记录/evidence 各分支目录。请区分历史基准、短测和新跑的正式结果。
+- [MPDD annotations and split](https://github.com/Totheinfinity66y/mpdd-qwen3vl-qc/tree/9129612fce17a9a671e2a570eb9d22baf3b3497d/data) and [SFT adapters](https://github.com/Totheinfinity66y/mpdd-qwen3vl-qc/releases/tag/lora-v1.0) come from the upstream MPDD Qwen3-VL project. This repository extends its evaluation setup and existing pilot code.
+- [MPDD image distribution](https://huggingface.co/datasets/xcyao00/MMR-AD) and [Qwen3-VL-4B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct) are obtained from their respective sources. Refer to the upstream terms before redistributing data or weights.
+- The implementation uses [TRL GRPOTrainer 0.26.2](https://huggingface.co/docs/trl/v0.26.2/en/grpo_trainer). GRPO was introduced in [DeepSeekMath](https://arxiv.org/abs/2402.03300).
+
+The repository includes source code, notebooks and aggregate results. Raw images, checkpoints, per-image predictions and training logs are excluded.
