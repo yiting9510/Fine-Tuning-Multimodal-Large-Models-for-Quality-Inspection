@@ -25,6 +25,9 @@ The notebooks run independently in a fresh Kaggle session with internet access a
 | [01 · Pilot](notebooks/01_grpo_pilot.ipynb) | Check both reward functions over 8 steps each | 24 images |
 | [02 · Temperature ablation](notebooks/02_temperature_ablation.ipynb) | Compare 1.2 and 1.4 over 24 steps each | Training diagnostics only |
 | [03 · Training and evaluation](notebooks/03_grpo_training_and_evaluation.ipynb) | Train both policies for 96 steps each | 291 images |
+| [04 · Direct-answer comparison](notebooks/04_direct_grpo.ipynb) | Train the direct adapter for 96 steps with the combined reward and compare with the archived CoT results | 291 images |
+
+Notebook 04 exports `direct_vs_cot.csv` with separate SFT and GRPO rows for each response format. The main results above cover generic CoT only. Direct answers contain no location text, so the two reward functions coincide for that format.
 
 ## CPU checks
 
