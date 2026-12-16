@@ -10,6 +10,10 @@ The original full run used a Tesla T4, PyTorch 2.11.0+cu130, Transformers 4.57.6
 
 The T4 uses FP16 computation with FP32 trainable adapters. TRL 0.26.2 casts trainable quantized adapter parameters to BF16 during initialization. The training script restores the saved FP32 values before the first FP16 training step. The original experiment applied this adjustment in the notebook. The current implementation handles it in [run.py](../scripts/run.py). On supported newer GPUs the script uses BF16.
 
+## Direct comparison
+
+Run [notebook 04](../notebooks/04_direct_grpo.ipynb) independently to evaluate the direct adapter before and after training. It uses the same training scripts at a [later snapshot](https://github.com/yiting9510/Fine-Tuning-Multimodal-Large-Models-for-Quality-Inspection/tree/fb7af51d8094ce76a8d69ad917f70c2fd42fb40e/scripts) with the archived CoT tables. The compact archive contains the Direct predictions, training diagnostics and a four-row comparison. Append the grounded CoT row from notebook 03 for the five-condition comparison. The two notebooks use different archive layouts. The CPU command below processes the two-branch CoT archive only.
+
 ## Local execution
 
 Use a clean Python 3.10 or 3.11 environment and a CUDA-compatible PyTorch installation. The local dependency file retains the earlier PyTorch 2.10.0 and torchvision 0.25.0 pairing. It differs from the hosted environment above. From the repository root, run
@@ -28,7 +32,7 @@ python scripts/release.py archives --styles cot_generic
 python scripts/series.py check --styles cot_generic
 ```
 
-### Full paired run
+### Full paired CoT run
 
 Run this Bash loop with fresh output directories. Each process loads the same starting weights. The 96 unique queries are sampled from 12 strata, with eight per category and label. The evaluation set uses every held-out query.
 

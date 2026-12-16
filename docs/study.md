@@ -33,7 +33,24 @@ Both training-only runs used the location reward, the same initial adapter, seed
 
 Higher temperature produced more variation in phrasing. Neither setting increased the number of groups with different decisions relative to the other. Only steps 9, 12 and 16 had nonzero gradients in both runs. The apparent change from 1/8 in the pilot to 6/24 in the longer run cannot be attributed to temperature alone.
 
-## Full paired experiment
+## Direct answers and generic CoT
+
+The direct adapter emits a single option without an explanation. Its reward uses answer correctness and format. Without location text, adding the location term would produce identical scores. We verified the same sequence of 96 training queries and the same 291 evaluation IDs in both formats. Each run used seed 42, temperature 1.2, four samples per query, learning rate 5e-6, NF4 and 512 × 512 inputs. Training and evaluation completion limits were 12 and 128 tokens for Direct, 128 and 256 for CoT. Prompts and initial adapters differ across formats. Compare each policy with its own SFT baseline.
+
+Direct improved from 269 to 272 correct decisions (92.44% to 93.47% overall accuracy). Its macro balanced accuracy increased by 1.19 percentage points, while generic CoT decreased by 2.39 points. Direct corrected three misses and two false alarms, and introduced two new false alarms. All other 284 decisions stayed unchanged. An exact two-sided McNemar test on Direct correctness gave p = 0.453125. The sample provides limited evidence for a change in overall accuracy.
+
+| Category | Direct SFT balanced accuracy | Direct GRPO balanced accuracy | Misses | False alarms |
+|---|---:|---:|---:|---:|
+| Black bracket | 87.91% | 90.54% | 4 → 3 | 1 → 1 |
+| Brown bracket | 75.64% | 78.48% | 7 → 5 | 4 → 5 |
+| White bracket | 85.83% | 87.50% | 3 → 3 | 1 → 0 |
+| Connector | 98.33% | 98.33% | 0 → 0 | 1 → 1 |
+| Metal plate | 100.00% | 100.00% | 0 → 0 | 0 → 0 |
+| Tubes | 98.21% | 98.21% | 1 → 1 | 0 → 0 |
+
+Direct had nine nonzero-gradient steps. Excluding the 24 pilot images, its macro balanced accuracy rose from 91.85% to 93.17%. The upstream historical Direct score used a separate evaluation setup. Here the paired baseline is the freshly evaluated Direct adapter.
+
+## Generic CoT reward comparison
 
 Both policies started from the generic CoT SFT adapter and used identical training order, preprocessing and greedy evaluation. The two pre-training prediction files were identical. We verified all 768 sampled rewards against the training annotations and checked the logged reward means and standard deviations.
 
@@ -60,4 +77,4 @@ The final GRPO policies differed in wording on 15 images and in normalized locat
 
 ## Scope of inference
 
-The 24 pilot images are part of the full holdout. Excluding them leaves 267 images, on which macro balanced accuracy changed from 86.08% to 82.81%, misses from 27 to 31 and false alarms from three to zero. This sensitivity analysis uses a subset of the same split. One seed and one adapter limit generalization. Further model selection should use a separate validation split.
+For generic CoT, the 24 pilot images are part of the full holdout. Excluding them leaves 267 images, on which macro balanced accuracy changed from 86.08% to 82.81%, misses from 27 to 31 and false alarms from three to zero. This sensitivity analysis uses a subset of the same split. Each response format uses one adapter and one seed, limiting generalization. Further model selection should use a separate validation split.
